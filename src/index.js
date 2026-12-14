@@ -91,13 +91,15 @@ export class PublisherDO {
 
     const updateId = update.update_id;
     const doneKey = updateId == null ? null : `done:${updateId}`;
-    if (doneKey && await this.state.storage.get(doneKey)) return;
+    const sentMessageKey = `sent-message:${msg.chat.id}:${msg.message_id}`;
+    if ((doneKey && await this.state.storage.get(doneKey)) ||
+        await this.state.storage.get(sentMessageKey)) return;
 
     if (msg.media_group_id) {
       const albumKey = `album:${msg.chat.id}:${msg.media_group_id}`;
       const album = (await this.state.storage.get(albumKey)) || [];
       if (!album.some(item => item.message_id === msg.message_id)) {
-        album.push(msg);
+        album.push({ ...msg, _update_id: updateId });
         album.sort((a, b) => a.message_id - b.message_id);
         await this.state.storage.put(albumKey, album);
       }
@@ -106,6 +108,7 @@ export class PublisherDO {
     }
 
     await this.publishSingle(msg);
+    await this.state.storage.put(sentMessageKey, true, { expirationTtl: 86400 });
     if (doneKey) await this.state.storage.put(doneKey, true, { expirationTtl: 86400 });
   }
 
@@ -120,12 +123,12 @@ export class PublisherDO {
       await this.state.storage.delete(key);
       // A flushed album can contain several webhook updates.
       for (const message of messages) {
-        // Update IDs are not part of Telegram Message objects; album message IDs
-        // are retained separately by message identity to make re-delivery harmless
-        // while the album is buffered.
         await this.state.storage.put(`sent-message:${message.chat.id}:${message.message_id}`, true, {
           expirationTtl: 86400
         });
+        if (message._update_id != null) {
+          await this.state.storage.put(`done:${message._update_id}`, true, { expirationTtl: 86400 });
+        }
       }
     }
   }
