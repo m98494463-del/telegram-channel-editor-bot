@@ -1,0 +1,15 @@
+name = "telegram-channel-editor-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+
+[vars]
+# Optional. If omitted, the bot appends CHANNEL_ID.
+# FOOTER = "@your_channel"
+
+[[durable_objects.bindings]]
+name = "PUBLISHER"
+class_name = "PublisherDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PublisherDO"]
